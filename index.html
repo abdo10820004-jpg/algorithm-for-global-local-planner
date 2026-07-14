@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ERC 2026 Navigation Report</title>
+
+<style>
+    body{
+        font-family: Arial, sans-serif;
+        background:#f4f6f9;
+        margin:0;
+        padding:30px;
+        color:#222;
+        line-height:1.8;
+    }
+
+    .container{
+        max-width:1000px;
+        margin:auto;
+        background:white;
+        padding:40px;
+        border-radius:15px;
+        box-shadow:0 0 15px rgba(0,0,0,0.1);
+    }
+
+    h1{
+        text-align:center;
+        color:#0d47a1;
+    }
+
+    h2{
+        color:#1565c0;
+        border-bottom:2px solid #1565c0;
+        padding-bottom:8px;
+        margin-top:40px;
+    }
+
+    pre{
+        background:#1e1e1e;
+        color:#00ff99;
+        padding:15px;
+        border-radius:10px;
+        overflow:auto;
+    }
+
+    table{
+        width:100%;
+        border-collapse:collapse;
+        margin-top:20px;
+    }
+
+    table th{
+        background:#1565c0;
+        color:white;
+        padding:12px;
+    }
+
+    table td{
+        border:1px solid #ddd;
+        padding:12px;
+        text-align:center;
+    }
+
+    .box{
+        background:#eef5ff;
+        padding:20px;
+        border-left:5px solid #1565c0;
+        border-radius:10px;
+    }
+
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>
+ERC 2026 Traverse Navigation Report
+</h1>
+
+<div class="box">
+This report presents the proposed navigation stack for the ERC rover:
+
+<br><br>
+
+Localization → Smac Hybrid A* → MPPI → Rover Control
+</div>
+
+<h2>1. Why Smac Hybrid A*?</h2>
+
+<ul>
+<li>Considers rover kinematic constraints.</li>
+<li>Produces smooth and feasible paths.</li>
+<li>Supports turning radius limitations.</li>
+<li>Works efficiently with costmaps.</li>
+<li>Officially supported in ROS2 Nav2.</li>
+</ul>
+
+<h3>State Representation</h3>
+
+<pre>
+A*           : (x, y)
+
+Hybrid A*    : (x, y, θ)
+</pre>
+
+<h3>Cost Function</h3>
+
+<pre>
+f(n) = g(n) + h(n)
+</pre>
+
+where:
+
+<ul>
+<li>g(n): traveled cost.</li>
+<li>h(n): estimated distance to goal.</li>
+</ul>
+
+<h3>Why is it suitable for ERC?</h3>
+
+<ul>
+<li>Handles rough terrain.</li>
+<li>Generates realistic rover trajectories.</li>
+<li>Reduces slipping and rollover risks.</li>
+<li>Allows terrain-aware planning.</li>
+</ul>
+
+<hr>
+
+<h2>2. Why MPPI?</h2>
+
+<p>
+MPPI (Model Predictive Path Integral) is used as the Local Planner.
+It continuously generates and evaluates thousands of trajectories.
+</p>
+
+<h3>Optimization Function</h3>
+
+<pre>
+J =
+Goal Error
++ Obstacle Cost
++ Path Deviation
++ Terrain Cost
+</pre>
+
+<h3>Advantages</h3>
+
+<ul>
+<li>Real-time obstacle avoidance.</li>
+<li>Smooth motion generation.</li>
+<li>Handles localization errors.</li>
+<li>Suitable for unknown environments.</li>
+<li>Excellent performance in rough terrains.</li>
+</ul>
+
+<hr>
+
+<h2>3. Proposed Navigation Architecture</h2>
+
+<pre>
+Sensors
+   │
+   ├── IMU
+   ├── Encoders
+   ├── Camera
+   ├── LiDAR
+   └── GNSS / ArUco
+            ↓
+robot_localization (EKF)
+            ↓
+Mission Planner
+            ↓
+Smac Hybrid A*
+            ↓
+Global Path
+            ↓
+MPPI Controller
+            ↓
+cmd_vel
+            ↓
+Rover
+</pre>
+
+<hr>
+
+<h2>4. ROS2 Implementation</h2>
+
+<h3>Install Nav2</h3>
+
+<pre>
+sudo apt install ros-jazzy-navigation2
+sudo apt install ros-jazzy-nav2-bringup
+</pre>
+
+<h3>Smac Hybrid A* Configuration</h3>
+
+<pre>
+plugin: nav2_smac_planner/SmacPlannerHybrid
+
+motion_model_for_search: REEDS_SHEPP
+minimum_turning_radius: 0.8
+allow_unknown: true
+</pre>
+
+<h3>MPPI Configuration</h3>
+
+<pre>
+plugin: nav2_mppi_controller::MPPIController
+
+batch_size: 2000
+time_steps: 56
+model_dt: 0.05
+</pre>
+
+<hr>
+
+<h2>5. Why This Stack for ERC?</h2>
+
+<table>
+
+<tr>
+<th>Requirement</th>
+<th>Smac Hybrid A*</th>
+<th>MPPI</th>
+</tr>
+
+<tr>
+<td>Kinematic Feasibility</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+
+<tr>
+<td>Smooth Motion</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+
+<tr>
+<td>Rough Terrain</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+
+<tr>
+<td>Unexpected Obstacles</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+
+<tr>
+<td>ROS2 Support</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+
+<tr>
+<td>ERC Suitability</td>
+<td>Excellent</td>
+<td>Excellent</td>
+</tr>
+
+</table>
+
+<hr>
+
+<h2>6. Final Navigation Stack</h2>
+
+<pre>
+Mission Manager
+        ↓
+Waypoint Optimizer
+        ↓
+Smac Hybrid A*
+        ↓
+MPPI Controller
+        ↓
+Rover
+</pre>
+
+<div class="box">
+<b>Conclusion:</b>
+
+The combination of Smac Hybrid A* and MPPI provides:
+
+<ul>
+<li>Feasible and smooth trajectories.</li>
+<li>Robust obstacle avoidance.</li>
+<li>Real-time performance.</li>
+<li>Full compatibility with ROS2 Jazzy and Jetson Orin Nano.</li>
+<li>A highly suitable solution for the ERC 2026 Traverse Task.</li>
+</ul>
+
+</div>
+
+</div>
+
+</body>
+</html>
